@@ -7,7 +7,7 @@ Die App läuft als installierbare Web-App unter **https://enviroimmo.github.io/t
 ## Einrichtung (einmalig)
 
 1. **GitHub Pages einschalten:** Im Repository **Settings → Pages**, unter *Build and deployment* Source **Deploy from a branch**, Branch **main**, Ordner **/ (root)** → **Save**. Nach 1–2 Minuten ist die App unter der Adresse oben erreichbar.
-2. **Microsoft Entra:** Die App nutzt dieselbe App-Registrierung wie die Begehungs-App. Dort unter **Authentifizierung → Single-Page-Anwendung** zusätzlich die Umleitungs-URI `https://enviroimmo.github.io/training/` eintragen (mit `/` am Ende) und speichern.
+2. **Microsoft Entra:** Eigene App-Registrierung **„Trainings-App“** (nur Mandant enviro.immo), Plattform **Single-Page-Anwendung** mit der Umleitungs-URI `https://enviroimmo.github.io/training/`, API-Berechtigungen Microsoft Graph (delegiert) **Files.ReadWrite**, **offline_access**, **User.Read** mit Administratorzustimmung. Kein Geheimnis nötig. Die Anwendungs-ID steht in `config.js`. Die Begehungs-App hat ihre eigene Registrierung, beide Apps sind unabhängig.
 3. **Installieren:**
    - **Windows (Edge oder Chrome):** Adresse öffnen, in der Adressleiste auf „App installieren“ klicken.
    - **Android-Tablet (Chrome):** Adresse öffnen, Menü **⋮ → App installieren**.

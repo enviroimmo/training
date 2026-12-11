@@ -1,7 +1,7 @@
-// OneDrive-Abgleich: dieselbe App-Registrierung in Microsoft Entra wie die Begehungs-App.
-// In Entra muss zusätzlich die Umleitungs-URI https://enviroimmo.github.io/training/ (Single-Page-Anwendung) eingetragen sein.
+// OneDrive-Abgleich: eigene App-Registrierung „Trainings-App“ in Microsoft Entra
+// (Single-Page-Anwendung, Umleitungs-URI https://enviroimmo.github.io/training/, Microsoft Graph: Files.ReadWrite, offline_access, User.Read).
 window.BAHNFREI_CONFIG = {
-  clientId: '5e2d3fd7-dd79-47a7-aa8a-e7821adc89e7',  // Anwendungs-ID (Client)
-  tenantId: '7b51666d-d076-4048-896b-cb4b348ea1cf',  // Verzeichnis-ID (Mandant)
+  clientId: '51019c29-c5d5-475e-8a8b-073ebb499e43',  // Anwendungs-ID (Client) der Registrierung „Trainings-App“
+  tenantId: '7b51666d-d076-4048-896b-cb4b348ea1cf',  // Verzeichnis-ID (Mandant) enviro.immo
   oneDriveFolder: 'Trainings-App',                     // Ordner in deinem OneDrive
 };
