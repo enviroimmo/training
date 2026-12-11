@@ -5,8 +5,26 @@
 const AZ_REGIONS=['westeurope','germanywestcentral','northeurope','swedencentral','switzerlandnorth','francecentral','uksouth','eastus','westus2'];
 const AZ_CACHE='bfvoice-1';
 const Azure={
- cfg:null,voices:[],ready:false,err:'',pending:new Map(),cur:null,curEl:null,seq:0,stored:0,
+ cfg:null,voices:[],ready:false,removedAt:+lsGet('bahnfrei.azureRemoved')||0,err:'',pending:new Map(),cur:null,curEl:null,seq:0,stored:0,
  load(){try{this.cfg=JSON.parse(lsGet('bahnfrei.azure')||'null')}catch(e){this.cfg=null}try{this.voices=JSON.parse(lsGet('bahnfrei.azureVoices')||'[]')}catch(e){this.voices=[]}this.ready=!!(this.cfg?.key&&this.cfg?.region&&this.cfg?.voice)},
+ // a local change: stamp it, keep it and hand it to OneDrive so the other devices get the same voice
+ change(){if(this.cfg){this.cfg.upd=Date.now();this.removedAt=0}else this.removedAt=Date.now();lsSet('bahnfrei.azureRemoved',this.removedAt?String(this.removedAt):null);this.save();if(PLAT==='pwa')Cloud.dirty()},
+ stamp(){return this.cfg?.upd||this.removedAt||0},
+ share(){return this.cfg?{key:this.cfg.key,region:this.cfg.region,voice:this.cfg.voice,upd:this.cfg.upd||0}:this.removedAt?{removed:true,upd:this.removedAt}:null},
+ // setup from another device (via OneDrive): newer wins; returns true when applied, 'push' when ours is newer
+ take(a){
+  if(PLAT!=='pwa')return false;
+  const t=a&&typeof a==='object'?+a.upd||0:0;
+  if(t<=this.stamp())return this.stamp()>t?'push':false;
+  if(a.removed){this.cfg=null;this.voices=[];this.removedAt=t;lsSet('bahnfrei.azureRemoved',String(t));this.save();if(UI.voice==='azure'){UI.voice='auto';saveUI()}setTimeout(rVoice,0);return true}
+  if(typeof a.key!=='string'||typeof a.region!=='string'||typeof a.voice!=='string')return false;
+  const first=!this.cfg,newRegion=this.cfg?.region!==a.region;
+  this.cfg={key:a.key,region:a.region,voice:a.voice,upd:t};this.removedAt=0;lsSet('bahnfrei.azureRemoved',null);
+  if(newRegion)this.voices=[];this.save();
+  if(first&&UI.voice!=='azure'){UI.voice='azure';saveUI()}
+  if(!this.voices.length)this.listVoices(a.key,a.region).then(v=>{this.voices=v;this.save();rVoice()}).catch(()=>{});
+  setTimeout(rVoice,0);return true;
+ },
  save(){lsSet('bahnfrei.azure',this.cfg?JSON.stringify(this.cfg):null);lsSet('bahnfrei.azureVoices',JSON.stringify(this.voices));this.ready=!!(this.cfg?.key&&this.cfg?.region&&this.cfg?.voice)},
  host(region){return`https://${encodeURIComponent(region||this.cfg.region)}.tts.speech.microsoft.com`},
  async listVoices(key,region){
@@ -76,9 +94,10 @@ function rAz(){
  $('#vAzSetup').hidden=!setup;$('#vAzOn').hidden=setup;
  if(setup){if(!$('#azReg').value)$('#azReg').value=Azure.cfg?.region||'westeurope';return}
  const sel=$('#azVoice');
- sel.innerHTML=Azure.voices.map(v=>`<option value="${esc(v.id)}">${esc(v.name)}${v.g?' · '+v.g:''}${v.loc!=='de-DE'?' · '+esc(v.loc):''}</option>`).join('');
+ const vl=Azure.voices.length?Azure.voices:[{id:Azure.cfg.voice,name:Azure.cfg.voice.replace(/^[a-z]{2}-[A-Z]{2}-|Neural$/g,''),g:'',loc:Azure.cfg.voice.slice(0,5)}];
+ sel.innerHTML=vl.map(v=>`<option value="${esc(v.id)}">${esc(v.name)}${v.g?' · '+v.g:''}${v.loc!=='de-DE'?' · '+esc(v.loc):''}</option>`).join('');
  sel.value=Azure.cfg.voice;
- Azure.count().then(n=>{const i=$('#azInfo');if(i)i.textContent=`Region ${Azure.cfg.region}. Neue Ansagen holt die App einmal von Azure und speichert sie auf diesem Gerät, gespeichert sind ${n}. Auf jedem Gerät trägst du den Schlüssel einmal ein.`});
+ Azure.count().then(n=>{const i=$('#azInfo');if(i)i.textContent=`Region ${Azure.cfg.region}. Neue Ansagen holt die App einmal von Azure und speichert sie auf diesem Gerät, gespeichert sind ${n}. Über OneDrive bekommen deine anderen Geräte dieselbe Stimme automatisch.`});
 }
 $('#azReg').insertAdjacentHTML('afterend',`<datalist id="azRegs">${AZ_REGIONS.map(r=>`<option value="${r}">`).join('')}</datalist>`);
 $('#azGo').addEventListener('click',async()=>{
@@ -88,11 +107,11 @@ $('#azGo').addEventListener('click',async()=>{
  try{
   const vs=await Azure.listVoices(key,region);if(!vs.length)throw new Error('Azure liefert für diese Region keine deutschen Stimmen');
   const keep=Azure.cfg?.voice;Azure.voices=vs;Azure.cfg={key,region,voice:vs.some(v=>v.id===keep)?keep:''};Azure.cfg.voice=Azure.cfg.voice||Azure.pickDefault();
-  Azure.editing=false;Azure.err='';Azure.save();$('#azKey').value='';rVoice();toast('Azure verbunden');say(SAMPLE,true);
+  Azure.editing=false;Azure.err='';Azure.change();$('#azKey').value='';rVoice();toast('Azure verbunden');say(SAMPLE,true);
  }catch(e){toast(e.message);Azure.err=e.message;rDiag()}
  finally{b.disabled=false;b.textContent='Verbinden'}
 });
-$('#azVoice').addEventListener('change',e=>{Azure.cfg.voice=e.target.value;Azure.save();say(SAMPLE,true)});
+$('#azVoice').addEventListener('change',e=>{Azure.cfg.voice=e.target.value;Azure.change();say(SAMPLE,true)});
 $('#azEdit').addEventListener('click',()=>{Azure.editing=true;rAz();$('#azKey').focus()});
-$('#azOff').addEventListener('click',async()=>{if(!(await ask('Azure-Stimme auf diesem Gerät entfernen? Schlüssel und gespeicherte Ansagen werden gelöscht.','Entfernen')))return;Azure.cfg=null;Azure.voices=[];Azure.save();try{await caches.delete(AZ_CACHE)}catch(e){}UI.voice='auto';saveUI();rVoice();toast('Azure-Stimme entfernt')});
+$('#azOff').addEventListener('click',async()=>{if(!(await ask('Azure-Stimme entfernen? Schlüssel und gespeicherte Ansagen werden gelöscht, über OneDrive auch auf deinen anderen Geräten.','Entfernen')))return;Azure.cfg=null;Azure.voices=[];Azure.change();try{await caches.delete(AZ_CACHE)}catch(e){}UI.voice='auto';saveUI();rVoice();toast('Azure-Stimme entfernt')});
 

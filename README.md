@@ -27,7 +27,7 @@ Die App läuft als installierbare Web-App unter **https://enviroimmo.github.io/t
 
 Auswahl, Tempo und Tonhöhe unter **Heute → Stimme & Ansagen**.
 
-- **Azure-Stimme (empfohlen):** natürliche Stimmen aus der eigenen Azure-Speech-Ressource (Tarif Free F0). Unter „Azure-Stimme“ Schlüssel 1 und Region (z. B. `westeurope`) eintragen, „Verbinden“, Stimme wählen. Der Schlüssel bleibt im Gerätespeicher dieses Geräts (nicht in der Sicherung, nicht in OneDrive, nicht im Repository) und wird auf jedem Gerät einmal eingetragen. Jede Ansage wird einmal von Azure geholt und im Gerät gespeichert (Cache `bfvoice-1`), beim Start eines Workouts werden seine Ansagen vorab geholt; danach geht es auch offline. Ist eine Ansage nach 2,5 s nicht da, spricht einmal die Gerätestimme.
+- **Azure-Stimme (empfohlen):** natürliche Stimmen aus der eigenen Azure-Speech-Ressource (Tarif Free F0). Unter „Azure-Stimme“ Schlüssel 1 und Region (z. B. `westeurope`) eintragen, „Verbinden“, Stimme wählen. Der Schlüssel wird nur einmal eingetragen: Über den OneDrive-Abgleich bekommen die anderen Geräte Schlüssel, Region und Stimme automatisch (Feld `azure` in `bahnfrei-daten.json`). In die Sicherungsdatei und ins Repository kommt er nicht. Jede Ansage wird einmal von Azure geholt und im Gerät gespeichert (Cache `bfvoice-1`), beim Start eines Workouts werden seine Ansagen vorab geholt; danach geht es auch offline. Ist eine Ansage nach 2,5 s nicht da, spricht einmal die Gerätestimme.
 - **Gerätestimme:** Web Speech des Browsers. Am natürlichsten klingen die mit ★ markierten, unter Windows in Edge zum Beispiel „Katja“ oder „Conrad“ (Online, Natural).
 
 ## Aufbau

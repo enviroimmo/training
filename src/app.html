@@ -165,7 +165,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--acc)}
     <div><div class="fl">Stimme</div><div class="chips" id="vList"></div><select class="inp" id="vDev" aria-label="Stimme des Geräts" style="margin-top:10px"></select><p class="mute vtip" id="vTip"></p>
      <div id="vAz" hidden>
       <div id="vAzSetup">
-       <p class="mute vtip">Trag den Schlüssel und die Region deiner Azure-Speech-Ressource ein (im Azure-Portal unter „Schlüssel und Endpunkt“). Der Schlüssel bleibt nur auf diesem Gerät.</p>
+       <p class="mute vtip">Trag den Schlüssel und die Region deiner Azure-Speech-Ressource ein (im Azure-Portal unter „Schlüssel und Endpunkt“). Du trägst ihn nur einmal ein: Über deinen OneDrive-Abgleich bekommen deine anderen Geräte dieselbe Stimme. In die Sicherungsdatei kommt er nicht.</p>
        <div class="fgrid2" style="margin-top:10px"><div class="fld"><label for="azKey">Schlüssel</label><input class="inp" id="azKey" type="password" autocomplete="off" spellcheck="false"></div><div class="fld"><label for="azReg">Region</label><input class="inp" id="azReg" list="azRegs" placeholder="z. B. westeurope" autocomplete="off" spellcheck="false"></div></div>
        <div class="row" style="margin-top:10px"><button class="btn" id="azGo" type="button">Verbinden</button></div>
       </div>

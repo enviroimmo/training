@@ -6,5 +6,5 @@
 - Die Claude-Fassung (`build/artifact.html`) wird als Artefakt veröffentlicht (Slug `042a9127-d7b9-4a37-8113-17f2f261c394`, Fähigkeiten db, user, ui, tts).
 - Datenkompatibilität: nur ergänzen, keine Schlüssel umbenennen. localStorage-Schlüssel beginnen mit `bahnfrei.` (gleicher Ursprung wie die Begehungs-App unter enviroimmo.github.io). Ids von Übungen bleiben fest (gespeicherte Workouts verweisen darauf).
 - Anmeldung: eigene Entra-Registrierung „Trainings-App“ (Client-ID in `config.js`), getrennt von der Begehungs-App.
-- Azure-Stimme (`src/azure.js`, nur installierbare App): Schlüssel und Region je Gerät in `bahnfrei.azure`, nie exportieren oder abgleichen; Ansagen im Cache `bfvoice-1`. Ansagetexte zentral in `phrase()`.
+- Azure-Stimme (`src/azure.js`, nur installierbare App): Schlüssel, Region und Stimme in `bahnfrei.azure`, über die OneDrive-Datei (Feld `azure`, neuere `upd` gewinnt, Entfernen als `removed`) auf alle Geräte; nie in die Sicherungsdatei; Ansagen im Cache `bfvoice-1`. Ansagetexte zentral in `phrase()`.
 - Abgleich: eine Datei `Trainings-App/bahnfrei-daten.json` in OneDrive; je Eintrag gewinnt das neuere `upd`, Löschungen als Grabsteine in `tomb`, Profil und Plan über `meta`. Hochladen mit If-Match (eTag).

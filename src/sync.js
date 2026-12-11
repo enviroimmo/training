@@ -5,9 +5,10 @@ const withTimeout=(p,ms,msg)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()
 const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
 const lsSet=(k,v)=>{try{if(v==null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){}};
 // everything the app keeps, as one JSON object (export file and the OneDrive file share this format)
-function exportData(){
+// cloud: the OneDrive file also carries the Azure voice setup (key included), the downloadable backup never does
+function exportData(o={}){
  const pc=S.plan?(S.plan.created||1):0;
- return{app:'bahnfrei',v:1,saved:Date.now(),version:APP_VERSION,profile:clean(S.profile),plan:S.plan?clean(S.plan):null,
+ return{app:'bahnfrei',v:1,...(o.cloud?{azure:Azure.share()}:{}),saved:Date.now(),version:APP_VERSION,profile:clean(S.profile),plan:S.plan?clean(S.plan):null,
   meta:{profile:S.meta.profile||pc,plan:S.meta.plan||pc},
   workouts:S.workouts.map(clean),log:S.log.map(clean),exercises:S.exercises.map(clean),tomb:clean(S.tomb)};
 }
@@ -29,6 +30,7 @@ function mergeData(R){
  const rm=R.meta&&typeof R.meta==='object'?R.meta:{};
  if(R.profile&&(+rm.profile||0)>(S.meta.profile||0)){S.profile=normP(R.profile);S.meta.profile=+rm.profile;changed=true}else if((S.meta.profile||0)>(+rm.profile||0))push=true;
  if((+rm.plan||0)>(S.meta.plan||0)){S.plan=normPlan(R.plan);S.meta.plan=+rm.plan;changed=true}else if((S.meta.plan||0)>(+rm.plan||0))push=true;
+ const az=Azure.take(R.azure);if(az==='push')push=true;else if(az)changed=true;
  return{changed,push};
 }
 function importText(txt){
@@ -162,7 +164,7 @@ const Cloud={
     if(remote){res=mergeData(remote);if(res.changed){rebuildEx();saveLocal();changed()}}
     if(!res.push&&!this.isDirty())break;
     if(!tag)await this.ensureFolder();
-    const up=await G.req('PUT',this.path()+':/content'+(tag?'':'?@microsoft.graph.conflictBehavior=fail'),{body:JSON.stringify(exportData()),headers:{'Content-Type':'application/json',...(tag?{'If-Match':tag}:{})},ok:[409,412]});
+    const up=await G.req('PUT',this.path()+':/content'+(tag?'':'?@microsoft.graph.conflictBehavior=fail'),{body:JSON.stringify(exportData({cloud:true})),headers:{'Content-Type':'application/json',...(tag?{'If-Match':tag}:{})},ok:[409,412]});
     if(up._status===409||up._status===412)continue;// another device wrote in between: merge again
     break;
    }

@@ -21,6 +21,37 @@ VOICES = [{'ShortName': 'de-DE-KatjaNeural', 'LocalName': 'Katja', 'Gender': 'Fe
           {'ShortName': 'de-DE-Seraphina:DragonHDLatestNeural', 'LocalName': 'Seraphina HD', 'Gender': 'Female', 'Locale': 'de-DE'},
           {'ShortName': 'de-AT-IngridNeural', 'LocalName': 'Ingrid', 'Gender': 'Female', 'Locale': 'de-AT'},
           {'ShortName': 'en-US-AvaNeural', 'LocalName': 'Ava', 'Gender': 'Female', 'Locale': 'en-US'}]
+class OneDrive:
+    def __init__(self): self.content, self.etag = None, 0
+    async def handle(self, route):
+        import urllib.parse
+        req = route.request; u = urllib.parse.urlparse(req.url); path = urllib.parse.unquote(u.path)
+        if req.method == 'OPTIONS': return await route.fulfill(status=204, headers=CORS)
+        js = lambda st, o: route.fulfill(status=st, headers={**CORS, 'Content-Type': 'application/json'}, body=json.dumps(o))
+        if u.netloc == 'dl.mock': return await route.fulfill(status=200, headers=CORS, body=self.content or '')
+        if path == '/v1.0/me/drive/root:/Trainings-App': return await js(200, {'id': 'f'})
+        if path.endswith('bahnfrei-daten.json') and req.method == 'GET':
+            if self.content is None: return await js(404, {'error': {'message': 'nf'}})
+            return await js(200, {'eTag': f'"e{self.etag}"', '@microsoft.graph.downloadUrl': f'https://dl.mock/f?{self.etag}'})
+        if path.endswith('bahnfrei-daten.json:/content') and req.method == 'PUT':
+            im = req.headers.get('if-match')
+            if self.content is not None and im and im != f'"e{self.etag}"': return await js(412, {})
+            self.content = req.post_data; self.etag += 1; return await js(200, {'eTag': f'"e{self.etag}"'})
+        return await js(400, {'error': {'message': path}})
+AUTH = json.dumps({'access': 'tok', 'refresh': 'r', 'exp': int(time.time() * 1000) + 3600e3, 'username': 'm@e', 'rtExp': int(time.time() * 1000) + 20 * 3600e3})
+async def device(b, od, sp):
+    ctx = await b.new_context(viewport={'width': 1000, 'height': 900})
+    await ctx.add_init_script(f"if(!localStorage.getItem('bahnfrei.auth'))localStorage.setItem('bahnfrei.auth',{json.dumps(AUTH)})")
+    await ctx.route('https://graph.microsoft.com/**', od.handle); await ctx.route('https://dl.mock/**', od.handle)
+    await ctx.route('https://*.tts.speech.microsoft.com/**', sp.handle)
+    pg = await ctx.new_page(); pg.errors = []; pg.on('pageerror', lambda e: pg.errors.append(str(e)))
+    await pg.goto(BASE); return ctx, pg
+async def synced(pg):
+    await pg.evaluate("document.querySelector('#sync').click()")
+    for _ in range(60):
+        await pg.wait_for_timeout(100)
+        if (await pg.text_content('#sync')).startswith('Abgeglichen'): return True
+    return False
 class Speech:
     def __init__(self): self.posts = []; self.keys = set()
     async def handle(self, route):
@@ -82,7 +113,36 @@ async def main():
             exp = pathlib.Path(await (await dl.value).path()).read_text()
             check('geheim' not in exp and '"app":"bahnfrei"' in exp.replace(' ', '').replace('\n', ''), 'Sicherung ohne Schlüssel')
             check(not errs, 'keine Skriptfehler: ' + '; '.join(errs))
-            await pg.screenshot(path='/tmp/azure_panel.png', full_page=False)
+            await ctx.close()
+
+            print('Einmal eintragen, auf allen Geräten dieselbe Stimme')
+            od = OneDrive(); sp = Speech()
+            ca, A = await device(b, od, sp); await A.wait_for_timeout(800)
+            await A.click('#vList [data-vc="azure"]'); await A.fill('#azKey', 'geheim123'); await A.fill('#azReg', 'swedencentral'); await A.click('#azGo'); await A.wait_for_timeout(800)
+            await A.select_option('#azVoice', 'de-DE-KatjaNeural'); await A.wait_for_timeout(300)
+            check(await synced(A), 'Gerät A gleicht ab')
+            cloud = json.loads(od.content or '{}')
+            check(cloud.get('azure', {}).get('voice') == 'de-DE-KatjaNeural' and cloud['azure'].get('region') == 'swedencentral', 'Azure-Einstellung in der OneDrive-Datei')
+            cb, B = await device(b, od, sp); await B.wait_for_timeout(800)
+            check(await synced(B), 'Gerät B gleicht ab'); await B.wait_for_timeout(600)
+            check(await B.get_attribute('#vList [data-vc="azure"]', 'aria-pressed') == 'true', 'Gerät B nutzt automatisch die Azure-Stimme')
+            check(await B.input_value('#azVoice') == 'de-DE-KatjaNeural', 'Gerät B hat dieselbe Stimme (Katja)')
+            check(await B.locator('#azVoice option').count() == 4, 'Gerät B hat die Stimmenliste geladen')
+            n = len(sp.posts); await B.click('#vTest'); await B.wait_for_timeout(600)
+            check(len(sp.posts) == n + 1 and 'KatjaNeural' in sp.posts[-1][1], 'Gerät B spricht mit Azure, ohne Eingabe')
+            await B.select_option('#azVoice', 'de-DE-ConradNeural'); await B.wait_for_timeout(300)
+            check(await synced(B), 'Stimmwechsel auf B hochgeladen')
+            check(await synced(A), 'A gleicht ab'); await A.wait_for_timeout(300)
+            check(await A.input_value('#azVoice') == 'de-DE-ConradNeural', 'Stimmwechsel kommt auf A an')
+            await A.click('.tab[data-v="verlauf"]'); await A.wait_for_timeout(200)
+            async with A.expect_download() as dl:
+                await A.click('#dDl')
+            check('geheim' not in pathlib.Path(await (await dl.value).path()).read_text(), 'Sicherungsdatei weiterhin ohne Schlüssel')
+            await A.click('.tab[data-v="heute"]'); await A.wait_for_timeout(200)
+            await A.click('#azOff'); await A.click('#dlgY'); await A.wait_for_timeout(300)
+            check(await synced(A), 'Entfernen hochgeladen'); check(await synced(B), 'B gleicht ab'); await B.wait_for_timeout(300)
+            check(await B.get_attribute('#vList [data-vc="azure"]', 'aria-pressed') == 'false', 'Entfernen kommt auf B an')
+            check(not A.errors and not B.errors, 'keine Skriptfehler: ' + '; '.join(A.errors + B.errors))
             await b.close()
     finally:
         srv.terminate()
