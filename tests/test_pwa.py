@@ -236,8 +236,7 @@ async def main():
             check(await I.locator('#lList li').count() == 1, 'zweites Einlesen erzeugt keine Doppelten')
             check(await sync_now(I), 'übernommene Daten werden abgeglichen')
             check(len(json.loads(od.content)['log']) == 1, 'übernommenes Training in OneDrive')
-            await I.set_viewport_size({'width': 400, 'height': 860})
-                        check(not I.errors, 'keine Skriptfehler: ' + '; '.join(I.errors))
+            check(not I.errors, 'keine Skriptfehler: ' + '; '.join(I.errors))
             await ci.close()
             await b.close()
     finally:
