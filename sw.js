@@ -1,5 +1,5 @@
 // Service worker: keeps the app available offline. Pages are fetched fresh when online, otherwise served from the cache.
-const CACHE = 'bahnfrei-2026-12-11-1416';
+const CACHE = 'bahnfrei-2026-12-11-1423';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'config.js', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
 const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 

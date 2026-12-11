@@ -42,6 +42,7 @@ Die App spricht mit den Stimmen des Geräts (Web Speech). Am natürlichsten klin
 python3 build.py
 python3 tests/test_pwa.py          # Start, offline, Anmeldung, Abgleich zweier Geräte, Übernahme
 python3 tests/artifact_run.py      # Claude-Fassung: Timer, Speichern, Verlauf
+python3 tests/artifact_rounds.py   # eigene Workouts mit Übungszeit je Runde
 python3 tests/gen_check.py         # Plan-Generator über alle Profile
 ```
 

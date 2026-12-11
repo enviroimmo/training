@@ -244,6 +244,11 @@ input[type=range]{width:100%;height:44px;accent-color:var(--acc)}
 .lvl{letter-spacing:2px;color:var(--acc)}
 .tag.own{background:var(--tr);border-color:var(--tr);color:#fff;font-weight:600}
 .ta{min-height:92px;padding:10px 12px;line-height:1.45;resize:vertical}
+.ed4 .fld{display:flex;flex-direction:column;justify-content:flex-end}
+.ed4 .fld label{white-space:normal;line-height:1.25}
+.rwgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.rwt{font-weight:600;white-space:nowrap;color:var(--mute)}
+@media (max-width:560px){.rwgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .fgrid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 @media (max-width:560px){.fgrid2{grid-template-columns:minmax(0,1fr)}}
 </style>
@@ -554,7 +559,7 @@ function steps(S){
  if(S.warm.length&&S.items.length)st.push({k:'rest',d:15,ex:S.items[0].ex});
  const n=S.items.length;
  for(let r=0;r<S.rounds;r++)S.items.forEach((it,j)=>{
-  st.push({k:'work',d:it.w,ex:it.ex,r,j});
+  st.push({k:'work',d:S.rw?(S.rw[r]||it.w):it.w,ex:it.ex,r,j});
   const lastR=j===n-1;if(lastR&&r===S.rounds-1)return;
   const d=lastR?(S.rr||it.r):it.r;if(d>0)st.push({k:'rest',d,ex:S.items[lastR?0:j+1].ex,rr:lastR});
  });
@@ -570,7 +575,7 @@ const LSK='bahnfrei.v1',UIK='bahnfrei.ui';
 let UI={snd:true,qc:'mix',qm:15};
 const normP=p=>({goal:CYC[p?.goal]?p.goal:'allround',lvl:[1,2,3].includes(+p?.lvl)?+p.lvl:2,days:clamp(+p?.days||3,2,6),min:clamp(+p?.min||25,10,60),eq:Array.isArray(p?.eq)?p.eq.filter(x=>EQN[x]):[],low:!!p?.low,warm:p?.warm!==false,focus:FOC[p?.focus]?p.focus:'bal'});
 const normPlan=x=>x&&typeof x.id==='string'?{id:x.id,created:+x.created||0,prof:normP(x.prof),salts:x.salts&&typeof x.salts==='object'?x.salts:{}}:null;
-const normW=w=>({id:String(w?.id||'w'+Date.now()),name:String(w?.name||'Workout').slice(0,60),w:clamp(+w?.w||40,5,300),r:clamp(+w?.r||0,0,300),rounds:clamp(+w?.rounds||1,1,10),rr:clamp(+w?.rr||0,0,300),wc:!!w?.wc,items:(Array.isArray(w?.items)?w.items:[]).filter(i=>typeof i?.ex==='string').map(i=>({ex:i.ex,w:clamp(+i.w||40,5,600)})),upd:+w?.upd||0,_local:!!w?._local});
+const normW=w=>({id:String(w?.id||'w'+Date.now()),name:String(w?.name||'Workout').slice(0,60),w:clamp(+w?.w||40,5,300),r:clamp(+w?.r||0,0,300),rounds:clamp(+w?.rounds||1,1,w?.rv?5:10),rr:clamp(+w?.rr||0,0,300),wc:!!w?.wc,rv:!!w?.rv,rw:[0,1,2,3,4].map(i=>clamp(+(Array.isArray(w?.rw)?w.rw[i]:0)||+w?.w||40,5,600)),items:(Array.isArray(w?.items)?w.items:[]).filter(i=>typeof i?.ex==='string').map(i=>({ex:i.ex,w:clamp(+i.w||40,5,600)})),upd:+w?.upd||0,_local:!!w?._local});
 const normX=x=>({id:String(x?.id||'x'+Date.now().toString(36)),n:String(x?.n||'').trim().slice(0,60)||'Eigene Übung',c:CAT[x?.c]?x.c:'core',lv:[1,2,3].includes(+x?.lv)?+x.lv:1,eq:(x?.eq==='-'||EQX[x?.eq])?x.eq:'-',m:String(x?.m||'').slice(0,60),cue:String(x?.cue||'').slice(0,300),u:!!x?.u,j:!!x?.j,w:!!x?.w,s:!!x?.s,gen:x?.gen!==false,upd:+x?.upd||0,_local:!!x?._local});
 const normL=l=>({id:String(l?.id||'l'+Date.now()),ts:+l?.ts||0,day:/^\d{4}-\d\d-\d\d$/.test(l?.day)?l.day:localDay(new Date(+l?.ts||0)),title:String(l?.title||'Training').slice(0,80),sub:String(l?.sub||'').slice(0,80),src:String(l?.src||''),plan:String(l?.plan||''),w:+l?.w||0,s:+l?.s||0,secs:Math.max(0,+l?.secs||0),n:+l?.n||0,done:!!l?.done,rpe:+l?.rpe||0,upd:+l?.upd||+l?.ts||0,_local:!!l?._local});
 try{const j=JSON.parse(localStorage.getItem(LSK)||'null');if(j){S.profile=normP(j.profile);S.plan=normPlan(j.plan);S.workouts=(j.workouts||[]).map(normW);S.log=(j.log||[]).map(normL);S.exercises=(j.exercises||[]).map(normX);S._lprofile=!!j._lprofile;S._lplan=!!j._lplan;S.meta={profile:+j.meta?.profile||0,plan:+j.meta?.plan||0};for(const k of ['workouts','log','exercises'])S.tomb[k]=j.tomb&&typeof j.tomb[k]==='object'&&j.tomb[k]?j.tomb[k]:{}}}catch(e){}
@@ -611,7 +616,7 @@ async function initDb(){
 function planSession(pl,w,s){const p=pl.prof,key=CYC[p.goal][s%6],salt=pl.salts[w+'-'+s]||0;return makeSession(p,key,{week:w,seed:pl.id+'|'+w+'|'+s+'|'+salt,sub:`Woche ${w+1} · Einheit ${s+1}`})}
 const doneSet=pl=>new Set(S.log.filter(l=>l.plan===pl.id&&l.done).map(l=>l.w+'-'+l.s));
 function nextOf(pl){const d=doneSet(pl);for(let w=0;w<WEEKS;w++)for(let s=0;s<pl.prof.days;s++)if(!d.has(w+'-'+s))return{w,s};return null}
-function wkSession(wk){const p=S.profile,rnd=rng(wk.id),wc=wk.wc?warmCool(p,rnd,new Set(wk.items.map(i=>i.ex))):{warm:[],cool:[]};return{title:wk.name,sub:'Eigenes Workout',mode:'kraft',w:wk.w,r:wk.r,rr:wk.rr,rounds:wk.rounds,items:wk.items.filter(i=>EXI[i.ex]).map(i=>({ex:i.ex,w:i.w,r:wk.r})),warm:wc.warm,cool:wc.cool}}
+function wkSession(wk){const p=S.profile,rnd=rng(wk.id),wc=wk.wc?warmCool(p,rnd,new Set(wk.items.map(i=>i.ex))):{warm:[],cool:[]};return{title:wk.name,sub:'Eigenes Workout',mode:'kraft',w:wk.w,r:wk.r,rr:wk.rr,rounds:wk.rounds,rw:wk.rv?wk.rw.slice(0,wk.rounds):null,items:wk.items.filter(i=>EXI[i.ex]).map(i=>({ex:i.ex,w:i.w,r:wk.r})),warm:wc.warm,cool:wc.cool}}
 
 /* ---------- UI-Helfer ---------- */
 let tt;function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),2200)}
@@ -627,12 +632,13 @@ const ICT='<svg viewBox="0 0 24 24"><path d="M9 3h6l1 2h4v2H4V5h4zM6 9h12l-1 12H
 let CUR=null;
 function preview(ses,src,ref){
  CUR={S:ses,src,ref};const st=steps(ses),n=ses.items.length;
- const row=it=>{const e=EXI[it.ex];return`<li><div>${esc(e.n)}<small>${esc(e.m)}${e.u?' · je Seite':''}${e.eq!=='-'?' · '+esc(EQX[e.eq]):''}</small></div><span class="s">${it.w} s</span></li>`};
+ const rwt=ses.rw?ses.rw.join(' / ')+' s':'';
+ const row=(it,main)=>{const e=EXI[it.ex];return`<li><div>${esc(e.n)}<small>${esc(e.m)}${e.u?' · je Seite':''}${e.eq!=='-'?' · '+esc(EQX[e.eq]):''}</small></div><span class="s">${main&&rwt?rwt:it.w+' s'}</span></li>`};
  openSheet(`<div class="shh"><div><p class="mute">${esc(ses.sub)}</p><h2 style="font-size:34px">${esc(ses.title)}</h2></div><button class="ibtn" data-a="close" aria-label="Schließen">${ICX}</button></div>
- <div class="stats"><div><b>${fmt(total(st))}</b>Dauer</div><div><b>${n}</b>Übungen</div><div><b>${ses.rounds}</b>${ses.rounds>1?'Runden':'Runde'}</div><div><b>${ses.w}/${ses.r} s</b>Belastung/Pause</div></div>
+ <div class="stats"><div><b>${fmt(total(st))}</b>Dauer</div><div><b>${n}</b>Übungen</div><div><b>${ses.rounds}</b>${ses.rounds>1?'Runden':'Runde'}</div><div><b>${ses.rw?ses.rw.join('/'):ses.w}/${ses.r} s</b>${ses.rw?'Übungszeit je Runde/Pause':'Belastung/Pause'}</div></div>
  <div class="rib">${ribbon(st)}</div>
  ${ses.warm.length?`<div class="grp"><h3>Aufwärmen</h3><ul class="rows">${ses.warm.map(row).join('')}</ul></div>`:''}
- <div class="grp"><h3>Hauptteil${ses.rounds>1?` · ${ses.rounds} Runden`:''}</h3><ul class="rows">${ses.items.map(row).join('')}</ul></div>
+ <div class="grp"><h3>Hauptteil${ses.rounds>1?` · ${ses.rounds} Runden`:''}</h3><ul class="rows">${ses.items.map(it=>row(it,true)).join('')}</ul></div>
  ${ses.cool.length?`<div class="grp"><h3>Abwärmen</h3><ul class="rows">${ses.cool.map(row).join('')}</ul></div>`:''}
  <div class="foot"><button class="btn" data-a="start">Starten</button>${src!=='custom'?'<button class="btn2" data-a="shuffle">Neu mischen</button>':''}<button class="btn2" data-a="edit">${src==='custom'?'Bearbeiten':'Anpassen'}</button></div>`);
 }
@@ -726,7 +732,7 @@ $('#pWeeks').addEventListener('click',e=>{const b=e.target.closest('.cell');if(!
 /* ---------- Eigene Workouts ---------- */
 function rWorkouts(){
  const L=S.workouts.slice().sort((a,b)=>b.upd-a.upd);
- $('#wList').innerHTML=L.length?L.map(wk=>{const ses=wkSession(wk),st=steps(ses);return`<div class="panel wcard"><h3 style="font-size:24px">${esc(wk.name)}</h3><p class="mute">${ses.items.length} Übungen × ${wk.rounds} ${wk.rounds>1?'Runden':'Runde'} · ${wk.w}/${wk.r} s · ${mins(total(st))}</p><div class="rib">${ribbon(st)}</div><div class="acts"><button class="btn" data-ws="${esc(wk.id)}">Starten</button><button class="btn2" data-wv="${esc(wk.id)}">Ansehen</button><button class="btn2" data-we="${esc(wk.id)}">Bearbeiten</button></div></div>`}).join(''):
+ $('#wList').innerHTML=L.length?L.map(wk=>{const ses=wkSession(wk),st=steps(ses);return`<div class="panel wcard"><h3 style="font-size:24px">${esc(wk.name)}</h3><p class="mute">${ses.items.length} Übungen × ${wk.rounds} ${wk.rounds>1?'Runden':'Runde'} · ${wk.rv?wk.rw.slice(0,wk.rounds).join('/')+' s, Pause '+wk.r:wk.w+'/'+wk.r} s · ${mins(total(st))}</p><div class="rib">${ribbon(st)}</div><div class="acts"><button class="btn" data-ws="${esc(wk.id)}">Starten</button><button class="btn2" data-wv="${esc(wk.id)}">Ansehen</button><button class="btn2" data-we="${esc(wk.id)}">Bearbeiten</button></div></div>`}).join(''):
  `<div class="empty" style="grid-column:1/-1">Noch keine eigenen Workouts. Leg mit „Neues Workout“ los oder übernimm ein Training aus deinem Plan über „Anpassen“.</div>`;
 }
 $('#wList').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const id=b.dataset.ws||b.dataset.wv||b.dataset.we,wk=S.workouts.find(w=>w.id===id);if(!wk)return;
@@ -735,24 +741,26 @@ $('#wNew').addEventListener('click',()=>editor(null));
 let ED=null;
 function editor(wk){
  ED=wk?JSON.parse(JSON.stringify({...wk,_local:undefined,items:wk.items.filter(i=>EXI[i.ex])})):{id:null,name:'Mein Workout',w:40,r:20,rounds:3,rr:40,wc:true,items:[{ex:'squat',w:40},{ex:'kneepush',w:40},{ex:'plank',w:40}]};
+ if(!Array.isArray(ED.rw)||ED.rw.length<5)ED.rw=[0,1,2,3,4].map(i=>(ED.rw||[])[i]||ED.w);ED.rv=!!ED.rv;
  const opts=Object.entries(CAT).map(([c,l])=>`<optgroup label="${l}">${EX.filter(e=>e.c===c).map(e=>`<option value="${e.id}">${esc(e.n)}${e.eq!=='-'?' ('+EQX[e.eq]+')':''}${e.custom?' · eigene':''}</option>`).join('')}</optgroup>`).join('');
  openSheet(`<div class="shh"><h2 style="font-size:32px">${wk&&wk.id?'Workout bearbeiten':'Neues Workout'}</h2><button class="ibtn" data-a="close" aria-label="Schließen">${ICX}</button></div>
  <form id="edF" class="form" autocomplete="off">
  <div class="fld"><label for="edName">Name</label><input class="inp" id="edName" maxlength="60" value="${esc(ED.name)}"></div>
- <div class="fgrid">
-  <div class="fld"><label for="edW">Belastung (s)</label><input class="inp" id="edW" type="number" min="5" max="300" step="5" value="${ED.w}"></div>
-  <div class="fld"><label for="edR">Pause (s)</label><input class="inp" id="edR" type="number" min="0" max="300" step="5" value="${ED.r}"></div>
-  <div class="fld"><label for="edRo">Runden</label><input class="inp" id="edRo" type="number" min="1" max="10" value="${ED.rounds}"></div>
-  <div class="fld"><label for="edRR">Rundenpause (s)</label><input class="inp" id="edRR" type="number" min="0" max="300" step="5" value="${ED.rr}"></div>
+ <div class="fgrid ed4">
+  <div class="fld" id="edWfld"><label for="edW">Übungszeit (s)</label><input class="inp" id="edW" type="number" min="5" max="300" step="5" value="${ED.w}"></div>
+  <div class="fld"><label for="edR">Pause zwischen Übungen (s)</label><input class="inp" id="edR" type="number" min="0" max="300" step="5" value="${ED.r}"></div>
+  <div class="fld"><label for="edRo">Runden</label><input class="inp" id="edRo" type="number" min="1" max="${ED.rv?5:10}" value="${ED.rounds}"></div>
+  <div class="fld"><label for="edRR">Pause nach jeder Runde (s)</label><input class="inp" id="edRR" type="number" min="0" max="300" step="5" value="${ED.rr}"></div>
  </div>
- <div class="cks"><label><input type="checkbox" id="edWC"${ED.wc?' checked':''}><span>Auf- und Abwärmen automatisch ergänzen</span></label></div>
+ <div class="cks"><label><input type="checkbox" id="edRV"${ED.rv?' checked':''}><span>Übungszeit je Runde unterschiedlich</span></label><label><input type="checkbox" id="edWC"${ED.wc?' checked':''}><span>Auf- und Abwärmen automatisch ergänzen</span></label></div>
+ <div id="edRWbox"><div class="fl">Übungszeit je Runde (s)</div><div class="rwgrid" id="edRW"></div><p class="mute vtip">Gilt für alle Übungen der Runde. Mit unterschiedlichen Zeiten sind bis zu 5 Runden möglich.</p></div>
  <div><div class="fl">Übungen <span class="mute" id="edDur"></span></div><ol class="edl" id="edL"></ol>
  <div class="addr"><select class="inp" id="edAdd" aria-label="Übung auswählen">${opts}</select><button type="button" class="btn2" id="edAddB">Hinzufügen</button></div></div>
  <div class="foot"><button class="btn" type="submit">Speichern</button>${wk&&wk.id?'<button type="button" class="btn2" data-x="del">Löschen</button>':''}<button type="button" class="btn2" data-x="close">Abbrechen</button></div>
  </form>`);
- rEd();
+ rRW();rEd();
  const f=$('#edF');
- f.addEventListener('input',e=>{const t=e.target;if(t.id==='edName')ED.name=t.value;if(t.id==='edW'){const v=clamp(+t.value||5,5,300);ED.items.forEach(i=>i.w=v);ED.w=v;rEd()}if(t.id==='edR'){ED.r=clamp(+t.value||0,0,300);rEd()}if(t.id==='edRo'){ED.rounds=clamp(+t.value||1,1,10);rEd()}if(t.id==='edRR'){ED.rr=clamp(+t.value||0,0,300);rEd()}if(t.id==='edWC'){ED.wc=t.checked;rEd()}});
+ f.addEventListener('input',e=>{const t=e.target;if(t.id==='edName')ED.name=t.value;if(t.id==='edW'){const v=clamp(+t.value||5,5,300);ED.items.forEach(i=>i.w=v);ED.w=v;if(!ED.rv)ED.rw=ED.rw.map(()=>v);rEd()}if(t.id==='edR'){ED.r=clamp(+t.value||0,0,300);rEd()}if(t.id==='edRo'){ED.rounds=clamp(+t.value||1,1,ED.rv?5:10);if(+t.value>ED.rounds&&t.value!=='')t.value=ED.rounds;rRW();rEd()}if(t.id==='edRV'){ED.rv=t.checked;if(ED.rv&&ED.rounds>5){ED.rounds=5;$('#edRo').value=5}$('#edRo').max=ED.rv?5:10;rRW();rEd()}if(t.dataset.rw!=null){ED.rw[+t.dataset.rw]=clamp(+t.value||5,5,600);rEd()}if(t.id==='edRR'){ED.rr=clamp(+t.value||0,0,300);rEd()}if(t.id==='edWC'){ED.wc=t.checked;rEd()}});
  f.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
   if(b.id==='edAddB'){ED.items.push({ex:$('#edAdd').value,w:ED.w});rEd();return}
   const i=+b.dataset.i;
@@ -769,9 +777,14 @@ function editor(wk){
   const i=S.workouts.findIndex(w=>w.id===wk2.id);if(i>=0)S.workouts[i]=wk2;else S.workouts.push(wk2);
   putItem('workouts',wk2);closeSheet();toast('Workout gespeichert');go('workouts')});
 }
+function rRW(){
+ const box=$('#edRWbox');if(!box)return;box.hidden=!ED.rv;$('#edWfld').hidden=ED.rv;
+ $('#edRW').innerHTML=ED.rv?ED.rw.slice(0,ED.rounds).map((v,i)=>`<div class="fld"><label for="edRW${i}">Runde ${i+1}</label><input class="inp" id="edRW${i}" data-rw="${i}" type="number" min="5" max="600" step="5" value="${v}"></div>`).join(''):'';
+}
 function rEd(){
  const up='<svg viewBox="0 0 24 24"><path d="M12 6l7 8H5z"/></svg>',dn='<svg viewBox="0 0 24 24"><path d="M12 18l7-8H5z"/></svg>';
- $('#edL').innerHTML=ED.items.map((it,i)=>{const e=EXI[it.ex];return`<li><span>${esc(e.n)}${e.u?' <small class="mute">je Seite</small>':''}</span><span class="step"><button type="button" data-m="minus" data-i="${i}" aria-label="5 Sekunden weniger">−</button><span>${it.w} s</span><button type="button" data-m="plus" data-i="${i}" aria-label="5 Sekunden mehr">+</button></span><span class="mv"><button type="button" data-m="up" data-i="${i}" aria-label="Nach oben">${up}</button><button type="button" data-m="dn" data-i="${i}" aria-label="Nach unten">${dn}</button><button type="button" data-m="rm" data-i="${i}" aria-label="Entfernen">${ICX}</button></span></li>`}).join('')||'<li style="display:block" class="mute">Noch keine Übung, wähle unten eine aus.</li>';
+ const rwt=ED.rw.slice(0,ED.rounds).join(' / ')+' s';
+ $('#edL').innerHTML=ED.items.map((it,i)=>{const e=EXI[it.ex];return`<li><span>${esc(e.n)}${e.u?' <small class="mute">je Seite</small>':''}</span>${ED.rv?`<span class="rwt">${rwt}</span>`:`<span class="step"><button type="button" data-m="minus" data-i="${i}" aria-label="5 Sekunden weniger">−</button><span>${it.w} s</span><button type="button" data-m="plus" data-i="${i}" aria-label="5 Sekunden mehr">+</button></span>`}<span class="mv"><button type="button" data-m="up" data-i="${i}" aria-label="Nach oben">${up}</button><button type="button" data-m="dn" data-i="${i}" aria-label="Nach unten">${dn}</button><button type="button" data-m="rm" data-i="${i}" aria-label="Entfernen">${ICX}</button></span></li>`}).join('')||'<li style="display:block" class="mute">Noch keine Übung, wähle unten eine aus.</li>';
  const ses=wkSession(normW({...ED,id:ED.id||'tmp'}));$('#edDur').textContent=ED.items.length?'≈ '+mins(total(steps(ses))):'';
 }
 
