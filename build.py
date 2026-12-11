@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 
 root = pathlib.Path(__file__).resolve().parent
 src = (root / 'src' / 'app.html').read_text(encoding='utf-8')
-sync = (root / 'src' / 'sync.js').read_text(encoding='utf-8')
+sync = (root / 'src' / 'sync.js').read_text(encoding='utf-8') + (root / 'src' / 'azure.js').read_text(encoding='utf-8')
 version = datetime.datetime.now(ZoneInfo('Europe/Berlin')).strftime('%Y-%m-%d %H:%M')
 
 marker = '/* ---------- Start ---------- */'

@@ -128,6 +128,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--acc)}
 .vgrid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px 36px}
 .vtip{font-size:14px;margin-top:8px}
 .vgrid .cks{margin-top:14px}
+.vpanel .row{display:flex;flex-wrap:wrap;gap:8px}
 @media (max-width:760px){.vgrid{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:760px){.hero-top{grid-template-columns:minmax(0,1fr)}.lower{grid-template-columns:minmax(0,1fr)}.hbtns .go{flex:1;justify-content:center}}
 </style>
@@ -161,7 +162,19 @@ input[type=range]{width:100%;height:44px;accent-color:var(--acc)}
   <div class="panel vpanel">
    <div class="vhead"><div><h2>Stimme &amp; Ansagen</h2><p class="mute" id="vNote">Stimmen werden geladen …</p><p class="mute vtip" id="vDiag"></p></div><button class="btn2" id="vTest">Probe hören</button></div>
    <div class="vgrid">
-    <div><div class="fl">Stimme</div><div class="chips" id="vList"></div><select class="inp" id="vDev" aria-label="Stimme des Geräts" style="margin-top:10px"></select><p class="mute vtip" id="vTip"></p></div>
+    <div><div class="fl">Stimme</div><div class="chips" id="vList"></div><select class="inp" id="vDev" aria-label="Stimme des Geräts" style="margin-top:10px"></select><p class="mute vtip" id="vTip"></p>
+     <div id="vAz" hidden>
+      <div id="vAzSetup">
+       <p class="mute vtip">Trag den Schlüssel und die Region deiner Azure-Speech-Ressource ein (im Azure-Portal unter „Schlüssel und Endpunkt“). Der Schlüssel bleibt nur auf diesem Gerät.</p>
+       <div class="fgrid2" style="margin-top:10px"><div class="fld"><label for="azKey">Schlüssel</label><input class="inp" id="azKey" type="password" autocomplete="off" spellcheck="false"></div><div class="fld"><label for="azReg">Region</label><input class="inp" id="azReg" list="azRegs" placeholder="z. B. westeurope" autocomplete="off" spellcheck="false"></div></div>
+       <div class="row" style="margin-top:10px"><button class="btn" id="azGo" type="button">Verbinden</button></div>
+      </div>
+      <div id="vAzOn" hidden>
+       <select class="inp" id="azVoice" aria-label="Azure-Stimme" style="margin-top:10px"></select>
+       <p class="mute vtip" id="azInfo"></p>
+       <div class="row" style="margin-top:8px"><button class="btn2" id="azEdit" type="button">Schlüssel ändern</button><button class="btn2" id="azOff" type="button">Entfernen</button></div>
+      </div>
+     </div></div>
     <div>
      <div class="fl"><label for="vRate">Tempo</label><b id="vRateV">1,00×</b></div><input type="range" id="vRate" min="0.8" max="1.3" step="0.05" value="1">
      <div id="vPitchRow"><div class="fl"><label for="vPitch">Tonhöhe</label><b id="vPitchV">normal</b></div><input type="range" id="vPitch" min="0.7" max="1.3" step="0.05" value="1"></div>
@@ -879,6 +892,7 @@ const devVoices=()=>{try{return speechSynthesis.getVoices().filter(v=>/^de/i.tes
 const vScore=v=>(/natural|neural|online/i.test(v.name)?6:0)+(/premium/i.test(v.name)?5:0)+(/enhanced|erweitert|verbessert/i.test(v.name)?4:0)+(/google/i.test(v.name)?2:0)+(v.localService===false?1:0)+(/de.DE/i.test(v.lang)?.5:0);
 const bestDev=()=>devVoices().sort((a,b)=>vScore(b)-vScore(a))[0]||null;
 function curVoice(){
+ if(UI.voice==='azure'&&PLAT==='pwa'){if(Azure.ready)return{kind:'azure'};return{kind:'dev',voice:bestDev()}}
  const v=UI.voice,cl=v==='auto'||v.startsWith('claude:');
  if(cl&&TTS&&!ttsOff)return{kind:'claude',name:v==='auto'?'buttery':v.slice(7)};
  if(cl&&ttsOff)return{kind:'none'};
@@ -890,6 +904,7 @@ function webSay(t,v){if(!window.speechSynthesis){lastErr='keine Sprachausgabe im
 function say(t,force){
  if(!UI.snd&&!force)return;
  const c=curVoice();if(c.kind==='none')return;
+ if(c.kind==='azure'){audio();try{speechSynthesis.cancel()}catch(e){}Azure.play(t);return}
  if(c.kind==='claude'&&Date.now()>ttsUntil){
   try{speechSynthesis.cancel()}catch(e){}
   TTS.speak(t,{voice:c.name,rate:UI.rate,language:'de'}).then(()=>{if(lastErr){lastErr='';rDiag()}}).catch(er=>{const k=er?.code,r=er?.reason;
@@ -903,7 +918,7 @@ function say(t,force){
  }
  webSay(t,c.voice);
 }
-function hush(){try{speechSynthesis.cancel()}catch(e){}try{if(TTS?.active?.())TTS.stop().catch(()=>{})}catch(e){}vState(false)}
+function hush(){try{Azure.stop();Azure.seq++}catch(e){}try{speechSynthesis.cancel()}catch(e){}try{if(TTS?.active?.())TTS.stop().catch(()=>{})}catch(e){}vState(false)}
 const SOUNDOFF='Der Ton ist aus. Tippe auf das Lautsprecher-Symbol von Claude oben rechts, dann hörst du die Ansagen.';
 const mute0=()=>ttsState!=='load'&&!(TTS&&!ttsOff)&&!window.speechSynthesis;
 function hint(t,ms){const h=$('#plHint');clearTimeout(hintT);if(!h)return;h.textContent=t||'';h.hidden=!t||$('#pl').hidden;if(t&&ms)hintT=setTimeout(()=>{h.hidden=true},ms)}
@@ -919,24 +934,26 @@ async function initTts(){
 function rDiag(){const d=$('#vDiag');if(!d)return;const n=devVoices().length;
  const a=ttsState==='load'?'Claude-Stimme wird geprüft':ttsOff?'Claude-Stimme für diese Seite ausgeschaltet':TTS?(PB?(PBon?'Claude-Stimme bereit, Ton an':'Claude-Stimme bereit, Ton aus'):'Claude-Stimme bereit'):'Claude-Stimme hier nicht verfügbar';
  const b=window.speechSynthesis?(n?n+' deutsche Gerätestimmen':'keine deutsche Gerätestimme'):'keine Gerätestimmen';
- d.textContent='Status: '+a+' · '+b+(lastErr?' · Fehler: '+lastErr:'')}
+ const az=PLAT==='pwa'?' · Azure-Stimme '+(Azure.ready?'eingerichtet':'nicht eingerichtet')+(Azure.err?' ('+Azure.err+')':''):'';
+ d.textContent='Status: '+(PLAT==='pwa'?b+az:a+' · '+b)+(lastErr?' · Fehler: '+lastErr:'')}
 function rVoice(){
  const L=$('#vList');if(!L)return;
  const v=UI.voice,cl=TTS&&!ttsOff,dv=devVoices().sort((a,b)=>vScore(b)-vScore(a)),cur=curVoice();
  L.innerHTML=(cl?CV.map(([k,l])=>`<button class="chip" data-vc="claude:${k}" aria-pressed="${v==='claude:'+k||(v==='auto'&&k==='buttery')}">${l}</button>`).join(''):'')+
-  `<button class="chip" data-vc="dev" aria-pressed="${cur.kind==='dev'}">${cl?'Gerätestimme':'Beste Gerätestimme'}</button>`;
+  `<button class="chip" data-vc="dev" aria-pressed="${cur.kind==='dev'&&v!=='azure'}">${cl?'Gerätestimme':'Beste Gerätestimme'}</button>`+
+  (PLAT==='pwa'?`<button class="chip" data-vc="azure" aria-pressed="${v==='azure'}">Azure-Stimme</button>`:'');
  const sel=$('#vDev');
  sel.innerHTML=dv.length?dv.map(x=>`<option value="${esc(x.voiceURI)}">${esc(x.name)}${vScore(x)>=4?' ★':''}</option>`).join(''):'<option value="">Keine deutsche Stimme auf diesem Gerät gefunden</option>';
  if(cur.kind==='dev'&&cur.voice)sel.value=cur.voice.voiceURI;
- sel.hidden=$('#vTip').hidden=$('#vPitchRow').hidden=cur.kind!=='dev';
+ sel.hidden=$('#vTip').hidden=$('#vPitchRow').hidden=cur.kind!=='dev'||v==='azure';rAz();
  $('#vTip').textContent='★ klingt besonders natürlich. Mehr Auswahl gibt es in Microsoft Edge (z. B. Katja oder Conrad) und auf dem iPhone unter Einstellungen › Bedienungshilfen › Gesprochene Inhalte › Stimmen › Deutsch.';
  $('#vRate').value=UI.rate;$('#vRateV').textContent=UI.rate.toFixed(2).replace('.',',')+'×';
  $('#vPitch').value=UI.pitch;$('#vPitchV').textContent=UI.pitch<.95?'tiefer':UI.pitch>1.05?'höher':'normal';
  $('#vCheer').checked=!!UI.cheer;
  rDiag();
- $('#vNote').textContent=ttsState==='load'?'Stimmen werden geladen …':mute0()?(PLAT==='pwa'?'Dieser Browser hat keine Sprachausgabe. Öffne die App in Chrome oder Edge.':'In dieser Ansicht kann die Seite nicht sprechen, etwa in der Claude-App auf Android. Öffne den Link der App im Handy-Browser Chrome, dann hörst du die Ansagen.'):PB&&!PBon&&cl?'Der Ton ist noch aus. Tippe oben rechts auf das Lautsprecher-Symbol von Claude und dann auf „Probe hören“.':ttsOff?'Vorlesen ist für diese Seite ausgeschaltet. Du kannst es im Berechtigungen-Menü der Seite wieder einschalten oder eine Gerätestimme wählen.':cl?'Vier natürliche Claude-Stimmen oder eine Stimme deines Geräts. Tippen spielt eine Probe ab.':PLAT==='pwa'?'Die App spricht mit den Stimmen deines Geräts. Am natürlichsten klingen die mit ★, unter Windows in Edge zum Beispiel Katja oder Conrad.':'Hier gibt es nur die Stimmen deines Geräts. Am natürlichsten klingt die App im Browser Chrome oder Edge mit den Claude-Stimmen.';
+ $('#vNote').textContent=ttsState==='load'?'Stimmen werden geladen …':mute0()?(PLAT==='pwa'?'Dieser Browser hat keine Sprachausgabe. Öffne die App in Chrome oder Edge.':'In dieser Ansicht kann die Seite nicht sprechen, etwa in der Claude-App auf Android. Öffne den Link der App im Handy-Browser Chrome, dann hörst du die Ansagen.'):PB&&!PBon&&cl?'Der Ton ist noch aus. Tippe oben rechts auf das Lautsprecher-Symbol von Claude und dann auf „Probe hören“.':ttsOff?'Vorlesen ist für diese Seite ausgeschaltet. Du kannst es im Berechtigungen-Menü der Seite wieder einschalten oder eine Gerätestimme wählen.':cl?'Vier natürliche Claude-Stimmen oder eine Stimme deines Geräts. Tippen spielt eine Probe ab.':PLAT==='pwa'?(UI.voice==='azure'?'Natürliche Stimmen aus deinem Azure-Konto. Tippen auf eine Stimme spielt eine Probe ab.':'Die App spricht mit den Stimmen deines Geräts. Am natürlichsten klingen die mit ★, unter Windows in Edge zum Beispiel Katja oder Conrad. Noch besser klingt die Azure-Stimme.'):'Hier gibt es nur die Stimmen deines Geräts. Am natürlichsten klingt die App im Browser Chrome oder Edge mit den Claude-Stimmen.';
 }
-$('#vList').addEventListener('click',e=>{const b=e.target.closest('[data-vc]');if(!b)return;const k=b.dataset.vc;UI.voice=k==='dev'?'dev:'+($('#vDev').value||bestDev()?.voiceURI||''):k;saveUI();rVoice();say(SAMPLE,true)});
+$('#vList').addEventListener('click',e=>{const b=e.target.closest('[data-vc]');if(!b)return;const k=b.dataset.vc;UI.voice=k==='dev'?'dev:'+($('#vDev').value||bestDev()?.voiceURI||''):k;saveUI();rVoice();if(k==='azure'&&!Azure.ready){$('#azKey').focus();return}say(SAMPLE,true)});
 $('#vDev').addEventListener('change',e=>{UI.voice='dev:'+e.target.value;saveUI();rVoice();say(SAMPLE,true)});
 $('#vRate').addEventListener('input',e=>{UI.rate=+e.target.value;saveUI();TTS?.setRate?.(UI.rate)?.catch?.(()=>{});$('#vRateV').textContent=UI.rate.toFixed(2).replace('.',',')+'×'});
 $('#vRate').addEventListener('change',()=>say(SAMPLE,true));
@@ -953,22 +970,28 @@ function startRun(ctx){
  Object.assign(PL,{st,i:0,left:st[0].d,run:true,last:performance.now(),act:0,said:{},tot:total(st),ctx,rpe:0,done:false});
  $('#plBar').innerHTML=st.map(s=>`<i style="flex:${s.d} 1 0;opacity:.25"></i>`).join('');
  $('#plSum').hidden=true;$('#pl').hidden=false;document.body.style.overflow='hidden';if(PB){$('#sbPl').hidden=false;$('#plSnd').hidden=true;TTS.soundButton($('#sbPl')).catch(()=>{})}plHint();
- audio();lock();announce();draw();clearInterval(PL.iv);PL.iv=setInterval(tick,200);$('#plPP').focus();
+ audio();lock();announce();draw();clearInterval(PL.iv);
+ if(curVoice().kind==='azure'){const L=[...new Set(st.map(phrase))];if(st.some(x=>x.k!=='rest'&&x.k!=='prep'&&EXI[x.ex].u))L.push(SIDE_TXT);if(UI.cheer)L.push(...CHEER);L.push(DONE_TXT,ON_TXT);Azure.prefetch(L)}PL.iv=setInterval(tick,200);$('#plPP').focus();
 }
 function tick(){
  if(!PL.run)return;const t=performance.now(),dt=Math.min(5,(t-PL.last)/1000);PL.last=t;PL.act+=dt;PL.left-=dt;
  const s=PL.st[PL.i],e=EXI[s.ex],sec=Math.ceil(PL.left);
  if(sec>=1&&sec<=3&&!PL.said['b'+sec]){PL.said['b'+sec]=1;beep(660,.12)}
- if(e.u&&s.k!=='rest'&&s.k!=='prep'&&s.d>=20&&PL.left<=s.d/2&&!PL.said.sw){PL.said.sw=1;say('Seite wechseln');beep(880,.1);setTimeout(()=>beep(880,.1),180)}
+ if(e.u&&s.k!=='rest'&&s.k!=='prep'&&s.d>=20&&PL.left<=s.d/2&&!PL.said.sw){PL.said.sw=1;say(SIDE_TXT);beep(880,.1);setTimeout(()=>beep(880,.1),180)}
  if(UI.cheer&&s.k==='work'&&!e.u&&s.d>=40&&PL.left<=s.d/2&&PL.left>3&&!PL.said.h){PL.said.h=1;say(CHEER[Math.floor(Math.random()*CHEER.length)])}
  while(PL.left<=0){const over=-PL.left;if(PL.i>=PL.st.length-1){finish(false);return}PL.i++;PL.left=PL.st[PL.i].d-over;PL.said={};announce()}
  draw();
 }
+const DONE_TXT='Geschafft! Richtig starkes Training.',ON_TXT='Weiter geht’s.',SIDE_TXT='Seite wechseln';
+function phrase(s){const e=EXI[s.ex];
+ if(s.k==='prep')return'Mach dich bereit. Wir starten mit '+e.n+'.';
+ if(s.k==='rest')return s.rr?'Rundenpause. Gleich geht es weiter mit '+e.n+'.':'Pause. Als Nächstes: '+e.n+'.';
+ return e.n+(e.u?', je Seite':'')+(s.k==='work'?', '+s.d+' Sekunden.':'.');
+}
 function announce(){
- const s=PL.st[PL.i],e=EXI[s.ex];
- if(s.k==='prep')say('Mach dich bereit. Wir starten mit '+e.n+'.');
- else if(s.k==='rest'){beep(440,.3);say(s.rr?'Rundenpause. Gleich geht es weiter mit '+e.n+'.':'Pause. Als Nächstes: '+e.n+'.')}
- else{beep(990,.3,.25);say(e.n+(e.u?', je Seite':'')+(s.k==='work'?', '+s.d+' Sekunden.':'.'))}
+ const s=PL.st[PL.i];
+ if(s.k==='rest')beep(440,.3);else if(s.k!=='prep')beep(990,.3,.25);
+ say(phrase(s));
 }
 function draw(){
  const s=PL.st[PL.i],e=EXI[s.ex],pl=$('#pl'),L=Math.max(0,PL.left),sec=Math.ceil(L-1e-6),ses=PL.ctx.S;
@@ -986,7 +1009,7 @@ function draw(){
  $('#plPP').innerHTML=PL.run?ICP:ICPL;$('#plPP').setAttribute('aria-label',PL.run?'Pause':'Weiter');
  $('#plSnd').innerHTML=UI.snd?ICS:ICM;
 }
-function toggle(){if($('#plSum').hidden===false)return;PL.run=!PL.run;PL.last=performance.now();if(PL.run){audio();lock();say('Weiter geht’s.')}else hush();draw()}
+function toggle(){if($('#plSum').hidden===false)return;PL.run=!PL.run;PL.last=performance.now();if(PL.run){audio();lock();say(ON_TXT)}else hush();draw()}
 function jump(d){if(!$('#plSum').hidden)return;const s=PL.st[PL.i];
  if(d>0){if(PL.i>=PL.st.length-1){finish(false);return}PL.i++}else if(s.d-PL.left<3&&PL.i>0)PL.i--;
  PL.left=PL.st[PL.i].d;PL.said={};PL.last=performance.now();announce();draw()}
@@ -994,7 +1017,7 @@ function progress(){let d=0;for(let k=0;k<PL.i;k++)d+=PL.st[k].d;return(d+PL.st[
 function finish(early){
  PL.run=false;clearInterval(PL.iv);unlock();PL.done=!early||progress()>=.8;
  const n=PL.st.slice(0,early?PL.i:PL.st.length).filter(s=>s.k==='work').length;PL.n=n;
- if(!early){beep(990,.15);setTimeout(()=>beep(1320,.4),200);say('Geschafft! Richtig starkes Training.')}
+ if(!early){beep(990,.15);setTimeout(()=>beep(1320,.4),200);say(DONE_TXT)}
  $('#sTitle').textContent=PL.done?'Geschafft!':'Training beendet';
  $('#sSub').textContent=PL.ctx.S.title+(PL.ctx.S.sub?' · '+PL.ctx.S.sub:'');
  $('#sStats').innerHTML=`<div><b>${fmt(PL.act)}</b>Trainingszeit</div><div><b>${n}</b>Übungsintervalle</div><div><b>${Math.round(progress()*100)} %</b>vom Workout</div>`;

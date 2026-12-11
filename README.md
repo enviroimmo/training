@@ -25,13 +25,17 @@ Die App läuft als installierbare Web-App unter **https://enviroimmo.github.io/t
 
 ## Stimme
 
-Die App spricht mit den Stimmen des Geräts (Web Speech). Am natürlichsten klingen die mit ★ markierten, unter Windows in Edge zum Beispiel „Katja“ oder „Conrad“ (Online, Natural). Auswahl, Tempo und Tonhöhe unter **Heute → Stimme & Ansagen**.
+Auswahl, Tempo und Tonhöhe unter **Heute → Stimme & Ansagen**.
+
+- **Azure-Stimme (empfohlen):** natürliche Stimmen aus der eigenen Azure-Speech-Ressource (Tarif Free F0). Unter „Azure-Stimme“ Schlüssel 1 und Region (z. B. `westeurope`) eintragen, „Verbinden“, Stimme wählen. Der Schlüssel bleibt im Gerätespeicher dieses Geräts (nicht in der Sicherung, nicht in OneDrive, nicht im Repository) und wird auf jedem Gerät einmal eingetragen. Jede Ansage wird einmal von Azure geholt und im Gerät gespeichert (Cache `bfvoice-1`), beim Start eines Workouts werden seine Ansagen vorab geholt; danach geht es auch offline. Ist eine Ansage nach 2,5 s nicht da, spricht einmal die Gerätestimme.
+- **Gerätestimme:** Web Speech des Browsers. Am natürlichsten klingen die mit ★ markierten, unter Windows in Edge zum Beispiel „Katja“ oder „Conrad“ (Online, Natural).
 
 ## Aufbau
 
 | Pfad | Inhalt |
 | --- | --- |
 | `src/app.html` | die App (beide Fassungen) |
+| `src/azure.js` | Azure-Stimmen: Einrichtung, Stimmenliste, Abruf, Zwischenspeicher, Wiedergabe |
 | `src/sync.js` | Export/Import, Zusammenführen, OneDrive-Anmeldung (PKCE) und -Abgleich, Installieren, Bereich „Abgleich und Sicherung“ |
 | `static/` | Service Worker, Manifest, Symbole, Vorlage für `config.js` |
 | `build.py` | baut `index.html`, `sw.js`, `manifest.webmanifest`, `icons/` (installierbare App) und `build/artifact.html` (Claude-Fassung) |
@@ -43,6 +47,7 @@ python3 build.py
 python3 tests/test_pwa.py          # Start, offline, Anmeldung, Abgleich zweier Geräte, Übernahme
 python3 tests/artifact_run.py      # Claude-Fassung: Timer, Speichern, Verlauf
 python3 tests/artifact_rounds.py   # eigene Workouts mit Übungszeit je Runde
+python3 tests/test_azure.py        # Azure-Stimme (Azure simuliert)
 python3 tests/gen_check.py         # Plan-Generator über alle Profile
 ```
 
